@@ -6,7 +6,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,600;0,6..96,700;1,6..96,600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,600;0,6..96,700;1,6..96,600&family=Outfit:wght@600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
 <style>
 /* Layout: a card table. Slim brass HUD on top, then foundations + stock row, then the 10-column tableau that fills the rest of the screen. */
 :root {
@@ -24,10 +24,12 @@
   --text: #eef3ef;
   --muted: #a3bfb4;
   --font-display: "Bodoni Moda", "Didot", "Bodoni 72", Georgia, serif;
+  --font-card: "Outfit", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --font-ui: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
   --font-sym: "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", sans-serif;
   color-scheme: dark;
 }
+[hidden] { display: none !important; }
 html, body { min-height: 100%; }
 body {
   box-sizing: border-box;
@@ -79,7 +81,7 @@ body {
   border-radius: calc(var(--cw) * .08);
   border: 1.5px dashed var(--felt-line);
 }
-.slot.found { border-style: solid; background: rgba(0, 0, 0, .12); display: grid; place-items: center; color: var(--felt-line); font: 600 calc(var(--cw) * .32)/1 var(--font-display); }
+.slot.found { border-style: solid; background: rgba(0, 0, 0, .12); display: grid; place-items: center; color: var(--felt-line); font: 600 calc(var(--cw) * .32)/1 var(--font-card); }
 .slot.stock { cursor: pointer; display: grid; place-items: center; color: var(--muted); font-size: calc(var(--cw) * .16); text-align: center; }
 .slot.stock:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
 
@@ -105,7 +107,7 @@ body {
 .idx {
   position: absolute; top: calc(var(--cw) * .05); left: calc(var(--cw) * .08);
   display: flex; align-items: baseline; gap: 1px;
-  font: 700 calc(var(--cw) * .27)/1 var(--font-display); letter-spacing: -.03em;
+  font: 700 calc(var(--cw) * .27)/1 var(--font-card); letter-spacing: 0;
   font-variant-numeric: lining-nums;
 }
 .idx i { font-style: normal; font-family: var(--font-sym); font-size: .82em; }
@@ -115,7 +117,7 @@ body {
   padding-top: calc(var(--cw) * .14);
   font: calc(var(--cw) * .58)/1 var(--font-sym);
 }
-.pip.court { font: italic 600 calc(var(--cw) * .56)/1 var(--font-display); }
+.pip.court { font: 700 calc(var(--cw) * .56)/1 var(--font-card); }
 .card .back {
   background-color: var(--back-a);
   background-image:
