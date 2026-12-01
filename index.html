@@ -53,7 +53,7 @@ body {
 .stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .stat .k { font-size: 10px; letter-spacing: .16em; color: var(--muted); }
 .stat .v { font-family: var(--font-display); font-weight: 700; font-size: 20px; line-height: 1; font-variant-numeric: tabular-nums lining-nums; }
-.stat.score .v { color: var(--brass); font-size: 26px; }
+.stat.score .v { color: var(--brass); font-size: 26px; overflow-wrap: anywhere; max-width: min(60vw, 420px); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .btn {
   font: 500 13px/1 var(--font-ui); color: var(--text);
@@ -130,6 +130,32 @@ body {
 }
 .stock-card { cursor: pointer; }
 
+/* ---------- Tricks ---------- */
+.btn.trick.on { background: var(--brass); color: var(--brass-ink); border-color: var(--brass); font-weight: 700; }
+#board.trick-mode .card.trickable { cursor: pointer; }
+#board.trick-mode .card.trickable:hover .face { box-shadow: 0 0 0 2px var(--brass), 0 4px 12px rgba(0, 0, 0, .4); }
+#trick-menu {
+  position: fixed; z-index: 3500; width: 260px; box-sizing: border-box;
+  background: var(--felt-deep); border: 1px solid var(--brass); border-radius: 10px;
+  padding: 14px; display: flex; flex-direction: column; gap: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .5);
+}
+.tm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tm-card { font: 700 22px/1 var(--font-card); color: var(--card); }
+.tm-card.red { color: #ff8a92; }
+.tm-head small { color: var(--muted); font-size: 11px; margin-left: 6px; font-weight: 400; font-family: var(--font-ui); }
+.tm-close { background: none; border: 0; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+.tm-sec { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--felt-line); padding-top: 10px; }
+.tm-sec h3 { margin: 0; font-size: 13px; color: var(--brass); letter-spacing: .04em; }
+.tm-sec p { margin: 0; font-size: 11px; color: var(--muted); line-height: 1.5; }
+.tm-cost { font-size: 12px; color: var(--text); }
+.tm-cost b { font-family: var(--font-card); }
+.tm-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.tm-row .btn { font-family: var(--font-card); font-weight: 700; font-size: 15px; padding: 7px 10px; }
+.tm-row .btn.red { color: #ff8a92; }
+.tm-fail { margin: 0; border-top: 1px solid var(--felt-line); padding-top: 10px; font-size: 11px; line-height: 1.5; color: #ff9aa2; }
+.tm-fail b { font-family: var(--font-card); }
+
 /* ---------- Toast & win ---------- */
 #toast {
   position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px));
@@ -139,6 +165,22 @@ body {
   transition: opacity .2s, transform .2s; max-width: calc(100vw - 48px);
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+#toast.fail { background: #3a0d14; border-color: var(--red); color: #ffd9dc; font-weight: 500; }
+#fail-fx {
+  position: fixed; inset: 0; z-index: 3200; pointer-events: none;
+  display: grid; place-items: center;
+}
+#fail-fx .fx-inner { position: relative; display: grid; place-items: center; width: min(80vw, 420px); aspect-ratio: 1; }
+#fail-fx svg { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--red); opacity: .85; filter: drop-shadow(0 0 6px rgba(0, 0, 0, .6)); }
+#fail-fx .fx-text { position: relative; text-align: center; text-shadow: 0 2px 12px rgba(0, 0, 0, .9); }
+#fail-fx .fx-text b { display: block; font: italic 700 clamp(34px, 8vw, 56px)/1 var(--font-display); color: #ff6b77; }
+#fail-fx .fx-text span { display: block; margin-top: 8px; font-size: clamp(13px, 3vw, 16px); font-weight: 700; color: #ffd9dc; letter-spacing: .1em; }
+#fail-fx.play { animation: fx-bg 1.6s ease-out forwards; }
+#fail-fx.play svg { animation: fx-web 1.6s cubic-bezier(.2, .8, .3, 1) forwards; }
+#fail-fx.play .fx-text { animation: fx-text 1.6s cubic-bezier(.2, .8, .3, 1) forwards; }
+@keyframes fx-bg { 0% { background: rgba(120, 10, 25, .45); } 100% { background: rgba(120, 10, 25, 0); } }
+@keyframes fx-web { 0% { transform: scale(.3) rotate(-40deg); opacity: 0; } 25% { transform: scale(1.05) rotate(4deg); opacity: .9; } 70% { opacity: .8; } 100% { transform: scale(1.1) rotate(8deg); opacity: 0; } }
+@keyframes fx-text { 0% { transform: scale(1.6); opacity: 0; } 20% { transform: scale(.95); opacity: 1; } 30% { transform: scale(1) rotate(-2deg); } 40% { transform: rotate(2deg); } 50% { transform: rotate(0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
 #win {
   position: fixed; inset: 0; z-index: 4000; display: grid; place-items: center;
   background: rgba(3, 18, 15, .62); padding: 24px;
@@ -162,6 +204,9 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .card, #toast { transition: none; }
+  /* Without motion the banner just shows for a moment, then the timer hides it. */
+  #fail-fx.play, #fail-fx.play svg, #fail-fx.play .fx-text { animation: none; }
+  #fail-fx.play { background: rgba(120, 10, 25, .3); }
 }
 </style>
 
@@ -179,14 +224,40 @@ body {
       <button class="btn" id="btn-undo" type="button" title="元に戻す (Ctrl+Z)">↶ 元に戻す <kbd>Z</kbd></button>
       <button class="btn" id="btn-redo" type="button" title="やり直し (Ctrl+Y)">↷ やり直し <kbd>Y</kbd></button>
       <button class="btn primary" id="btn-deal" type="button" title="山札から配る (D)">配る <kbd>D</kbd></button>
+      <button class="btn trick" id="btn-trick" type="button" aria-pressed="false" title="トリック (T)。カードの右クリックでも使えます">トリック <kbd>T</kbd></button>
       <button class="btn" id="btn-restart" type="button">最初から</button>
       <button class="btn" id="btn-new" type="button">新しいゲーム</button>
     </div>
   </header>
-  <p class="rule">カード移動・配る・元に戻す・やり直し、いずれも <b>+1 点</b>。同じスートで K→A を揃えると1組完成、8組でクリア。カードはドラッグ、またはクリックで自動移動。</p>
+  <p class="rule">カード移動・配る・元に戻す・やり直しは <b>+1 点</b>、トリックは種類ごとの <b>コスト</b> を加算。同じスートで K→A を揃えると1組完成、8組でクリア。カードはドラッグ、またはクリックで自動移動。トリックは「トリック」ボタン（T）を押してからカードをクリック、またはカードを右クリック。</p>
   <div id="wrap"><div id="board" class="instant"></div></div>
 </div>
 <div id="toast" role="status"></div>
+<div id="fail-fx" aria-hidden="true" hidden>
+  <div class="fx-inner">
+    <svg viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" id="fx-web"></svg>
+    <div class="fx-text"><b>Mischief!</b><span>トリック失敗 ― アナンシの悪戯</span></div>
+  </div>
+</div>
+<div id="trick-menu" role="dialog" aria-label="トリック" hidden>
+  <div class="tm-head">
+    <div><span class="tm-card" id="tm-card"></span><small id="tm-below"></small></div>
+    <button class="tm-close" id="tm-close" type="button" aria-label="閉じる">×</button>
+  </div>
+  <div class="tm-sec">
+    <h3>スートスワップ</h3>
+    <p>非公開領域にある同じ数字・別スートのカードと入れ替えます。入れ替え先のスートを選んでください。</p>
+    <div class="tm-cost" id="tm-swap-cost"></div>
+    <div class="tm-row" id="tm-swap"></div>
+  </div>
+  <div class="tm-sec">
+    <h3>スナッチナンバー</h3>
+    <p>非公開領域にある同じスートで最も数字が小さいカードと入れ替えます。</p>
+    <div class="tm-cost" id="tm-snatch-cost"></div>
+    <div class="tm-row"><button class="btn" id="tm-snatch" type="button">発動</button></div>
+  </div>
+  <p class="tm-fail" id="tm-fail"></p>
+</div>
 <div id="win" hidden>
   <div class="win-panel">
     <h2>Cleared</h2>
@@ -240,7 +311,7 @@ body {
     return { cols, stock: ids.slice(54).map(id => id << 1), done: [] };
   }
   const clone = s => ({ cols: s.cols.map(c => c.slice()), stock: s.stock.slice(), done: s.done.map(d => d.slice()) });
-  const freshGame = seed => ({ seed, s: newState(seed), past: [], future: [], score: 0, elapsed: 0, started: false });
+  const freshGame = seed => ({ seed, s: newState(seed), past: [], future: [], score: 0n, elapsed: 0, started: false });
 
   // ---------- Rules ----------
   function movableFrom(col, i) {
@@ -275,15 +346,17 @@ body {
     return true;
   }
 
-  // ---------- Game actions (every one of these costs 1 point) ----------
+  // ---------- Game actions (1 point each; tricks add their own cost) ----------
+  // Score is a BigInt: trick costs grow exponentially (13^15 etc.) and would
+  // lose precision as a Number.
   let G = null;
   let dealAnim = null;
 
-  function commit(mutate) {
+  function commit(mutate, cost = 1n) {
     G.past.push(clone(G.s));
     G.future = [];
     mutate(G.s);
-    G.score++;
+    G.score += cost;
     G.started = true;
     after();
   }
@@ -318,7 +391,7 @@ body {
     if (!G.past.length) { toast('これ以上戻せません'); return; }
     G.future.push(clone(G.s));
     G.s = G.past.pop();
-    G.score++;
+    G.score += 1n;
     G.started = true;
     after();
   }
@@ -326,8 +399,94 @@ body {
     if (!G.future.length) { toast('やり直せる操作がありません'); return; }
     G.past.push(clone(G.s));
     G.s = G.future.pop();
-    G.score++;
+    G.score += 1n;
     after();
+  }
+
+  // ---------- Tricks ----------
+  // Every trick swaps one face-up tableau card with a card from the hidden area
+  // (face-down tableau cards + the stock). Face-up cards never swap with each
+  // other. The source is picked at random among the candidates and the swap is
+  // rendered without animation, so the player can't tell where the card came from.
+  const cardName = c => SYM[suitOf(c)] + RN[rankOf(c)];
+  const fmtNum = v => v.toLocaleString('ja-JP');
+  function hiddenSpots(s) {
+    const spots = [];
+    s.cols.forEach((col, ci) => col.forEach((c, i) => { if (!isUp(c)) spots.push({ ci, i, c }); }));
+    s.stock.forEach((c, k) => spots.push({ ci: -1, i: k, c }));
+    return spots;
+  }
+  const belowCount = (s, ci, i) => s.cols[ci].length - 1 - i;
+  // スートスワップ: rank ^ (cards below + 1). e.g. ♠5 with 2 cards below → 5^3 = 125.
+  const suitSwapCost = (rank, below) => BigInt(rank) ** BigInt(below + 1);
+  // スナッチナンバー: nPr with n = current rank, r = new rank. e.g. ♣K → ♣4 → 13P4 = 17,160.
+  function perm(n, r) {
+    let p = 1n;
+    for (let k = 0; k < r; k++) p *= BigInt(n - k);
+    return p;
+  }
+  function suitSwapSpots(s, ci, i, suit) {
+    const r = rankOf(s.cols[ci][i]);
+    return hiddenSpots(s).filter(h => rankOf(h.c) === r && suitOf(h.c) === suit);
+  }
+  function snatchSpots(s, ci, i) {
+    const card = s.cols[ci][i];
+    const same = hiddenSpots(s).filter(h => suitOf(h.c) === suitOf(card));
+    if (!same.length) return [];
+    const min = Math.min(...same.map(h => rankOf(h.c)));
+    // Only a strictly smaller number is allowed: nPr is undefined for r > n,
+    // and r = n would swap in an identical card.
+    return min < rankOf(card) ? same.filter(h => rankOf(h.c) === min) : [];
+  }
+  // Tricks need stock left: swapping after everything is dealt would let the
+  // player fish freely through a fully known endgame.
+  const canTrick = () => G.s.stock.length > 0;
+  const NO_STOCK = '山札がなくなったため、トリックは使えません';
+  // When the trick's condition can't be met, Anansi plays a prank instead: the
+  // card swaps with the highest-ranked hidden card (random among ties, so the
+  // source stays secret) and the cost is the hidden-area size. A fixed outcome
+  // also means undo-and-retry can't reroll a failure into a lucky card.
+  function doTrick(label, ci, i, spots, costOf) {
+    if (!canTrick()) { toast(NO_STOCK); return; }
+    const hidden = hiddenSpots(G.s);
+    const failed = !spots.length;
+    let pool = spots;
+    if (failed) {
+      const max = Math.max(...hidden.map(h => rankOf(h.c)));
+      pool = hidden.filter(h => rankOf(h.c) === max);
+    }
+    const spot = pool[Math.floor(Math.random() * pool.length)];
+    const before = G.s.cols[ci][i];
+    const cost = failed ? BigInt(hidden.length) : costOf(spot.c);
+    let completed = false;
+    board.classList.add('instant');
+    commit(s => {
+      const col = s.cols[ci];
+      const out = col[i] & ~1; // the face-up card goes into the hidden area face down
+      col[i] = spot.c | 1;
+      if (spot.ci < 0) s.stock[spot.i] = out;
+      else s.cols[spot.ci][spot.i] = out;
+      completed = checkComplete(s, ci);
+    }, cost);
+    requestAnimationFrame(() => requestAnimationFrame(() => board.classList.remove('instant')));
+    const done = completed ? ' 1組完成！' : '';
+    if (failed) {
+      failFx(idOf(spot.c));
+      toast(`${label} 失敗！ アナンシの悪戯：${cardName(before)} → ${cardName(spot.c)}（+${fmtNum(cost)}）${done}`, true);
+    } else {
+      flash(idOf(spot.c));
+      toast(`${label}：${cardName(before)} → ${cardName(spot.c)}（+${fmtNum(cost)}）${done}`);
+    }
+  }
+  function suitSwap(ci, i, suit) {
+    const spots = suitSwapSpots(G.s, ci, i, suit);
+    const r = rankOf(G.s.cols[ci][i]), n = belowCount(G.s, ci, i);
+    doTrick('スートスワップ', ci, i, spots, () => suitSwapCost(r, n));
+  }
+  function snatchNumber(ci, i) {
+    const spots = snatchSpots(G.s, ci, i);
+    const r = rankOf(G.s.cols[ci][i]);
+    doTrick('スナッチナンバー', ci, i, spots, c => perm(r, rankOf(c)));
   }
   function autoMove(ci, i) {
     const s = G.s;
@@ -428,7 +587,7 @@ body {
       }
       let y = tabY;
       col.forEach((c, k) => {
-        pos[idOf(c)] = [x, Math.round(y), 100 + k, isUp(c)];
+        pos[idOf(c)] = [x, Math.round(y), 100 + k, isUp(c), false, isUp(c)];
         if (k < col.length - 1) y += isUp(c) ? uO : dO;
       });
       bottom = Math.max(bottom, y + ch);
@@ -442,6 +601,7 @@ body {
       el.style.zIndex = p[2];
       el.classList.toggle('up', p[3]);
       el.classList.toggle('stock-card', !!p[4]);
+      el.classList.toggle('trickable', !!p[5]);
       el.style.transitionDelay = '';
     }
     if (dealAnim) {
@@ -456,7 +616,7 @@ body {
     return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
   }
   function hud() {
-    $('score').textContent = G.score;
+    $('score').textContent = fmtNum(G.score);
     $('deals').textContent = G.s.stock.length / 10;
     $('done').textContent = `${G.s.done.length}/8`;
     $('time').textContent = fmtTime(G.elapsed);
@@ -464,38 +624,44 @@ body {
     $('btn-undo').disabled = !G.past.length;
     $('btn-redo').disabled = !G.future.length;
     $('btn-deal').disabled = !G.s.stock.length;
+    // Dealing the last pile ends trick time; undoing that deal brings it back.
+    $('btn-trick').disabled = !canTrick();
+    if (trickMode && !canTrick()) setTrickMode(false);
   }
 
   function save() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (e) { /* storage unavailable */ }
+    // JSON can't hold BigInt, so the score is stored as a decimal string.
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(G, (k, v) => typeof v === 'bigint' ? v.toString() : v)); } catch (e) { /* storage unavailable */ }
   }
   function load() {
     try {
       const g = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-      if (g && g.s && Array.isArray(g.s.cols) && g.s.cols.length === 10) return g;
+      if (g && g.s && Array.isArray(g.s.cols) && g.s.cols.length === 10) { g.score = BigInt(g.score || 0); return g; }
     } catch (e) { /* ignore */ }
     return null;
   }
 
   const isWon = () => G.s.done.length === 8;
   function after() {
+    closeMenu();
     save();
     render();
     hud();
     if (isWon()) {
-      $('win-score').textContent = G.score;
+      $('win-score').textContent = fmtNum(G.score);
       $('win-time').textContent = fmtTime(G.elapsed);
       $('win').hidden = false;
     }
   }
 
   let toastTimer;
-  function toast(msg) {
+  function toast(msg, fail = false) {
     const t = $('toast');
     t.textContent = msg;
+    t.classList.toggle('fail', fail);
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+    toastTimer = setTimeout(() => t.classList.remove('show'), fail ? 3200 : 1800);
   }
   function shake(el) {
     const f = el.querySelector('.face');
@@ -503,6 +669,109 @@ body {
       f.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'translateX(0)' }], { duration: 260 });
     }
   }
+
+  function flash(id) {
+    const f = els[id].querySelector('.face');
+    if (f.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      f.animate([{ boxShadow: '0 0 0 3px var(--brass), 0 0 18px var(--brass)' }, { boxShadow: '0 0 0 0 transparent' }], { duration: 900, easing: 'ease-out' });
+    }
+  }
+
+  // Failed trick: a spider-web banner over the board, and the card that came
+  // out of the hidden area shakes with a red glow.
+  let failTimer;
+  (function drawWeb() {
+    // 10 spokes and 5 rings; ring segments sag toward the center like real silk.
+    const N = 10, cx = 100, cy = 100, pt = (r, k) => {
+      const a = (k / N) * Math.PI * 2 - Math.PI / 2;
+      return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+    };
+    let d = '';
+    for (let k = 0; k < N; k++) { const [x, y] = pt(96, k); d += `M${cx} ${cy}L${x.toFixed(1)} ${y.toFixed(1)}`; }
+    for (let ring = 1; ring <= 5; ring++) {
+      const r = ring * 18;
+      for (let k = 0; k < N; k++) {
+        const [x1, y1] = pt(r, k), [x2, y2] = pt(r, k + 1), [qx, qy] = pt(r * .82, k + .5);
+        d += `M${x1.toFixed(1)} ${y1.toFixed(1)}Q${qx.toFixed(1)} ${qy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      }
+    }
+    $('fx-web').innerHTML = `<path d="${d}"/>`;
+  })();
+  function failFx(id) {
+    const fx = $('fail-fx');
+    fx.hidden = false;
+    fx.classList.remove('play');
+    void fx.offsetWidth; // restart the CSS animation
+    fx.classList.add('play');
+    clearTimeout(failTimer);
+    failTimer = setTimeout(() => { fx.hidden = true; fx.classList.remove('play'); }, 1600);
+    const f = els[id].querySelector('.face');
+    if (f.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      f.animate([
+        { transform: 'translateX(0) rotate(0)', boxShadow: '0 0 0 3px var(--red), 0 0 22px var(--red)' },
+        { transform: 'translateX(-6px) rotate(-4deg)' },
+        { transform: 'translateX(6px) rotate(4deg)' },
+        { transform: 'translateX(-4px) rotate(-2deg)' },
+        { transform: 'translateX(3px) rotate(1deg)', boxShadow: '0 0 0 3px var(--red), 0 0 22px var(--red)' },
+        { transform: 'translateX(0) rotate(0)', boxShadow: '0 0 0 0 transparent' },
+      ], { duration: 1200, easing: 'ease-out' });
+    }
+  }
+
+  // ---------- Trick menu ----------
+  let trickMode = false, menuFor = null;
+  const menu = $('trick-menu');
+  function setTrickMode(on) {
+    if (on && !canTrick()) { toast(NO_STOCK); on = false; }
+    trickMode = on;
+    board.classList.toggle('trick-mode', on);
+    $('btn-trick').classList.toggle('on', on);
+    $('btn-trick').setAttribute('aria-pressed', String(on));
+    if (!on) closeMenu();
+  }
+  function closeMenu() {
+    menu.hidden = true;
+    menuFor = null;
+  }
+  function openMenu(ci, i) {
+    if (!canTrick()) { toast(NO_STOCK); return; }
+    const s = G.s, card = s.cols[ci][i], r = rankOf(card), su = suitOf(card), n = belowCount(s, ci, i);
+    menuFor = { ci, i, id: idOf(card) };
+    const head = $('tm-card');
+    head.textContent = cardName(card);
+    head.classList.toggle('red', su === 1 || su === 2);
+    $('tm-below').textContent = `下に ${n} 枚`;
+    $('tm-swap-cost').innerHTML = `コスト <b>${r}<sup>${n + 1}</sup> = ${fmtNum(suitSwapCost(r, n))}</b>`;
+    const row = $('tm-swap');
+    row.textContent = '';
+    for (let k = 0; k < 4; k++) {
+      if (k === su) continue;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn' + (k === 1 || k === 2 ? ' red' : '');
+      b.textContent = SYM[k] + RN[r];
+      b.addEventListener('click', () => { const m = menuFor; if (m) suitSwap(m.ci, m.i, k); });
+      row.appendChild(b);
+    }
+    // The resulting number (and so the cost) stays unknown until the trick is used.
+    $('tm-snatch-cost').innerHTML = `コスト <b>${r}P<sub>?</sub></b>（入れ替わる数字で決定）`;
+    $('tm-fail').innerHTML = `条件を満たすカードが非公開領域にないと <b>失敗</b>。非公開領域で最も大きい数字のカードと入れ替わり、コストは非公開領域の枚数（現在 <b>${hiddenSpots(s).length}</b>）。`;
+    menu.hidden = false;
+    const rect = els[idOf(card)].getBoundingClientRect();
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    let left = rect.right + 8;
+    if (left + w > innerWidth - 8) left = rect.left - w - 8;
+    left = Math.max(8, Math.min(left, innerWidth - w - 8));
+    const top = Math.max(8, Math.min(rect.top, innerHeight - h - 8));
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+  }
+  $('tm-close').addEventListener('click', closeMenu);
+  $('tm-snatch').addEventListener('click', () => { const m = menuFor; if (m) snatchNumber(m.ci, m.i); });
+  document.addEventListener('pointerdown', e => {
+    // In trick mode a click on another card re-targets the menu instead of closing it.
+    if (!menu.hidden && !menu.contains(e.target) && !(trickMode && e.target.closest('.card.trickable'))) closeMenu();
+  });
 
   function locate(id) {
     const s = G.s;
@@ -527,6 +796,10 @@ body {
     if (loc.where === 'stock') { deal(); return; }
     if (loc.where !== 'col') return;
     const col = G.s.cols[loc.ci];
+    if (trickMode) {
+      if (isUp(col[loc.i])) { e.preventDefault(); openMenu(loc.ci, loc.i); }
+      return;
+    }
     if (!movableFrom(col, loc.i)) { if (isUp(col[loc.i])) shake(el); return; }
     e.preventDefault();
     const ids = col.slice(loc.i).map(idOf);
@@ -566,6 +839,17 @@ body {
     else render();
   });
   window.addEventListener('pointercancel', () => { if (drag) { drag = null; render(); } });
+  // Right-click shortcut: open the trick menu without entering trick mode.
+  board.addEventListener('contextmenu', e => {
+    const el = e.target.closest('.card');
+    if (!el) return;
+    e.preventDefault();
+    const loc = locate(+el.dataset.id);
+    if (loc.where === 'col' && isUp(G.s.cols[loc.ci][loc.i])) {
+      if (drag) { drag = null; render(); }
+      openMenu(loc.ci, loc.i);
+    }
+  });
 
   // ---------- Controls ----------
   function armed(btn, label, fn) {
@@ -589,6 +873,7 @@ body {
   $('btn-undo').addEventListener('click', undo);
   $('btn-redo').addEventListener('click', redo);
   $('btn-deal').addEventListener('click', deal);
+  $('btn-trick').addEventListener('click', () => setTrickMode(!trickMode));
   $('btn-new').addEventListener('click', e => armed(e.currentTarget, '新しいゲーム', () => startGame(randSeed())));
   $('btn-restart').addEventListener('click', e => armed(e.currentTarget, '最初から', () => startGame(G.seed)));
   $('win-new').addEventListener('click', () => startGame(randSeed()));
@@ -601,11 +886,14 @@ body {
     if ((mod && k === 'z' && e.shiftKey) || (mod && k === 'y') || (!mod && k === 'y')) { e.preventDefault(); redo(); }
     else if (k === 'z') { e.preventDefault(); undo(); }
     else if (!mod && k === 'd') { deal(); }
+    else if (!mod && k === 't') { setTrickMode(!trickMode); }
+    else if (k === 'escape') { if (!menu.hidden) closeMenu(); else setTrickMode(false); }
     else if ((k === 'enter' || k === ' ') && document.activeElement === stockSlot) { e.preventDefault(); deal(); }
   });
 
   let resizeTimer;
   window.addEventListener('resize', () => {
+    closeMenu();
     board.classList.add('instant');
     measure(); render();
     clearTimeout(resizeTimer);
@@ -625,6 +913,7 @@ body {
     build();
     measure();
     G = (data && data.G) || load() || freshGame(randSeed());
+    G.score = BigInt(G.score || 0);
     after();
     requestAnimationFrame(() => requestAnimationFrame(() => board.classList.remove('instant')));
   }
