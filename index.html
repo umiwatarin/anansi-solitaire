@@ -1,0 +1,629 @@
+<title>アナンシソリティア</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,600;0,6..96,700;1,6..96,600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: a card table. Slim brass HUD on top, then foundations + stock row, then the 10-column tableau that fills the rest of the screen. */
+:root {
+  --felt: #0d3b33;
+  --felt-light: #155447;
+  --felt-deep: #062520;
+  --felt-line: rgba(220, 240, 230, .18);
+  --card: #fcfcf8;
+  --ink: #1b1d22;
+  --red: #b5232f;
+  --brass: #d6b25e;
+  --brass-ink: #2a2208;
+  --back-a: #5b1a26;
+  --back-b: #8a2c3c;
+  --text: #eef3ef;
+  --muted: #a3bfb4;
+  --font-display: "Bodoni Moda", "Didot", "Bodoni 72", Georgia, serif;
+  --font-ui: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --font-sym: "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", sans-serif;
+  color-scheme: dark;
+}
+html, body { min-height: 100%; }
+body {
+  box-sizing: border-box;
+  background-color: var(--felt);
+  background-image: radial-gradient(ellipse at 50% 10%, var(--felt-light) 0%, var(--felt) 45%, var(--felt-deep) 100%);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-ui);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 28px;
+}
+.shell { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+
+/* ---------- HUD ---------- */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; }
+.brand { margin: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-weight: 400; }
+.brand .en { font-family: var(--font-display); font-style: italic; font-weight: 600; font-size: 30px; letter-spacing: -.01em; color: var(--brass); line-height: 1; }
+.brand .jp { font-size: 12px; letter-spacing: .12em; color: var(--muted); }
+.stats { display: flex; gap: 6px 22px; flex-wrap: wrap; margin-right: auto; }
+.stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat .k { font-size: 10px; letter-spacing: .16em; color: var(--muted); }
+.stat .v { font-family: var(--font-display); font-weight: 700; font-size: 20px; line-height: 1; font-variant-numeric: tabular-nums lining-nums; }
+.stat.score .v { color: var(--brass); font-size: 26px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn {
+  font: 500 13px/1 var(--font-ui); color: var(--text);
+  background: rgba(255, 255, 255, .06); border: 1px solid var(--felt-line);
+  border-radius: 6px; padding: 9px 13px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  transition: background .15s, border-color .15s;
+}
+.btn:hover:not(:disabled) { background: rgba(255, 255, 255, .12); border-color: rgba(220, 240, 230, .32); }
+.btn:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.btn:disabled { opacity: .38; cursor: default; }
+.btn.primary { background: var(--brass); color: var(--brass-ink); border-color: var(--brass); font-weight: 700; }
+.btn.primary:hover:not(:disabled) { background: #e3c272; }
+.btn.armed { background: var(--red); border-color: var(--red); color: #fff; }
+.btn kbd { font: 500 10px/1 var(--font-ui); opacity: .6; border: 1px solid currentColor; border-radius: 3px; padding: 2px 3px; }
+.rule { margin: 0; font-size: 12px; color: var(--muted); letter-spacing: .02em; }
+.rule b { color: var(--brass); font-weight: 700; }
+
+/* ---------- Board ---------- */
+#wrap { width: 100%; overflow-x: auto; }
+#board { position: relative; margin: 0 auto; --cw: 80px; }
+.slot {
+  position: absolute; left: 0; top: 0; box-sizing: border-box;
+  width: var(--cw); height: calc(var(--cw) * 1.4);
+  border-radius: calc(var(--cw) * .08);
+  border: 1.5px dashed var(--felt-line);
+}
+.slot.found { border-style: solid; background: rgba(0, 0, 0, .12); display: grid; place-items: center; color: var(--felt-line); font: 600 calc(var(--cw) * .32)/1 var(--font-display); }
+.slot.stock { cursor: pointer; display: grid; place-items: center; color: var(--muted); font-size: calc(var(--cw) * .16); text-align: center; }
+.slot.stock:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
+
+.card {
+  position: absolute; left: 0; top: 0;
+  width: var(--cw); height: calc(var(--cw) * 1.4);
+  transition: transform .22s cubic-bezier(.2, .7, .3, 1);
+  will-change: transform;
+  user-select: none; -webkit-user-select: none; touch-action: none;
+}
+.card.up { cursor: grab; }
+.card.dragging { transition: none; cursor: grabbing; }
+.card.dragging .face { box-shadow: 0 10px 22px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .2); }
+#board.instant .card { transition: none; }
+.card .face, .card .back { position: absolute; inset: 0; border-radius: calc(var(--cw) * .08); }
+.card .face {
+  display: none; background: var(--card); color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 0 0 1px rgba(0, 0, 0, .16);
+}
+.card.up .face { display: block; }
+.card.up .back { display: none; }
+.card.red .face { color: var(--red); }
+.idx {
+  position: absolute; top: calc(var(--cw) * .05); left: calc(var(--cw) * .08);
+  display: flex; align-items: baseline; gap: 1px;
+  font: 700 calc(var(--cw) * .27)/1 var(--font-display); letter-spacing: -.03em;
+  font-variant-numeric: lining-nums;
+}
+.idx i { font-style: normal; font-family: var(--font-sym); font-size: .82em; }
+.idx.br { top: auto; left: auto; bottom: calc(var(--cw) * .05); right: calc(var(--cw) * .08); transform: rotate(180deg); }
+.pip {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  padding-top: calc(var(--cw) * .14);
+  font: calc(var(--cw) * .58)/1 var(--font-sym);
+}
+.pip.court { font: italic 600 calc(var(--cw) * .56)/1 var(--font-display); }
+.card .back {
+  background-color: var(--back-a);
+  background-image:
+    repeating-linear-gradient(45deg, transparent 0 calc(var(--cw) * .055), rgba(255, 255, 255, .09) calc(var(--cw) * .055) calc(var(--cw) * .085)),
+    repeating-linear-gradient(-45deg, transparent 0 calc(var(--cw) * .055), rgba(255, 255, 255, .09) calc(var(--cw) * .055) calc(var(--cw) * .085));
+  box-shadow:
+    inset 0 0 0 calc(var(--cw) * .045) var(--card),
+    inset 0 0 0 calc(var(--cw) * .065) var(--back-b),
+    0 1px 2px rgba(0, 0, 0, .35), 0 0 0 1px rgba(0, 0, 0, .25);
+}
+.stock-card { cursor: pointer; }
+
+/* ---------- Toast & win ---------- */
+#toast {
+  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+  background: var(--felt-deep); color: var(--text); border: 1px solid var(--felt-line);
+  padding: 10px 16px; border-radius: 6px; font-size: 13px; z-index: 3000;
+  transition: opacity .2s, transform .2s; max-width: calc(100vw - 48px);
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+#win {
+  position: fixed; inset: 0; z-index: 4000; display: grid; place-items: center;
+  background: rgba(3, 18, 15, .62); padding: 24px;
+}
+.win-panel {
+  background: var(--felt-deep); border: 1px solid var(--brass); border-radius: 10px;
+  padding: 28px 32px; text-align: center; display: flex; flex-direction: column; gap: 14px;
+  max-width: 360px; width: 100%; box-sizing: border-box;
+}
+.win-panel h2 { margin: 0; font: italic 600 40px/1 var(--font-display); color: var(--brass); }
+.win-panel p { margin: 0; color: var(--muted); font-size: 14px; }
+.win-panel .nums { display: flex; justify-content: center; gap: 28px; }
+.win-panel .actions { justify-content: center; }
+
+@media (max-width: 560px) {
+  .brand .en { font-size: 24px; }
+  .stat .v { font-size: 17px; }
+  .stat.score .v { font-size: 22px; }
+  .btn { padding: 8px 10px; font-size: 12px; }
+  .btn kbd { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card, #toast { transition: none; }
+}
+</style>
+
+<div class="shell">
+  <header class="bar">
+    <h1 class="brand"><span class="en">Anansi</span><span class="jp">アナンシソリティア・4スート</span></h1>
+    <div class="stats" aria-live="polite">
+      <div class="stat score"><span class="k">スコア</span><span class="v" id="score">0</span></div>
+      <div class="stat"><span class="k">残り配札</span><span class="v" id="deals">5</span></div>
+      <div class="stat"><span class="k">完成</span><span class="v" id="done">0/8</span></div>
+      <div class="stat"><span class="k">時間</span><span class="v" id="time">0:00</span></div>
+      <div class="stat"><span class="k">ゲーム</span><span class="v" id="seed">#0</span></div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="btn-undo" type="button" title="元に戻す (Ctrl+Z)">↶ 元に戻す <kbd>Z</kbd></button>
+      <button class="btn" id="btn-redo" type="button" title="やり直し (Ctrl+Y)">↷ やり直し <kbd>Y</kbd></button>
+      <button class="btn primary" id="btn-deal" type="button" title="山札から配る (D)">配る <kbd>D</kbd></button>
+      <button class="btn" id="btn-restart" type="button">最初から</button>
+      <button class="btn" id="btn-new" type="button">新しいゲーム</button>
+    </div>
+  </header>
+  <p class="rule">カード移動・配る・元に戻す・やり直し、いずれも <b>+1 点</b>。同じスートで K→A を揃えると1組完成、8組でクリア。カードはドラッグ、またはクリックで自動移動。</p>
+  <div id="wrap"><div id="board" class="instant"></div></div>
+</div>
+<div id="toast" role="status"></div>
+<div id="win" hidden>
+  <div class="win-panel">
+    <h2>Cleared</h2>
+    <p>8組すべて完成しました</p>
+    <div class="nums">
+      <div class="stat score"><span class="k">スコア</span><span class="v" id="win-score">0</span></div>
+      <div class="stat"><span class="k">時間</span><span class="v" id="win-time">0:00</span></div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="win-new" type="button">新しいゲーム</button>
+      <button class="btn" id="win-close" type="button">盤面を見る</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Card encoding ----------
+  // A card is an integer: (id << 1) | faceUp. id 0..103 (2 decks).
+  // suit = floor(id/13) % 4, rank = id % 13 + 1.
+  const SYM = ['♠︎', '♥︎', '♦︎', '♣︎']; // ♠ ♥ ♦ ♣
+  const RN = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  const idOf = c => c >> 1;
+  const isUp = c => (c & 1) === 1;
+  const suitOf = c => Math.floor((c >> 1) / 13) % 4;
+  const rankOf = c => ((c >> 1) % 13) + 1;
+  const SAVE_KEY = 'anansi.save.v1';
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  const randSeed = () => 1 + Math.floor(Math.random() * 99999);
+
+  function newState(seed) {
+    const rng = mulberry32(seed);
+    const ids = [...Array(104).keys()];
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    const cols = Array.from({ length: 10 }, () => []);
+    for (let i = 0; i < 54; i++) cols[i % 10].push(ids[i] << 1); // 6,6,6,6,5,5,5,5,5,5
+    cols.forEach(c => { c[c.length - 1] |= 1; });
+    return { cols, stock: ids.slice(54).map(id => id << 1), done: [] };
+  }
+  const clone = s => ({ cols: s.cols.map(c => c.slice()), stock: s.stock.slice(), done: s.done.map(d => d.slice()) });
+  const freshGame = seed => ({ seed, s: newState(seed), past: [], future: [], score: 0, elapsed: 0, started: false });
+
+  // ---------- Rules ----------
+  function movableFrom(col, i) {
+    if (i < 0 || i >= col.length || !isUp(col[i])) return false;
+    for (let j = i + 1; j < col.length; j++) {
+      const a = col[j - 1], b = col[j];
+      if (!isUp(b) || suitOf(a) !== suitOf(b) || rankOf(b) !== rankOf(a) - 1) return false;
+    }
+    return true;
+  }
+  function canDrop(s, card, to) {
+    const col = s.cols[to];
+    if (!col.length) return true;
+    const t = col[col.length - 1];
+    return isUp(t) && rankOf(t) === rankOf(card) + 1;
+  }
+  function flipTop(col) {
+    if (col.length && !isUp(col[col.length - 1])) col[col.length - 1] |= 1;
+  }
+  function checkComplete(s, ci) {
+    const col = s.cols[ci];
+    if (col.length < 13) return false;
+    const tail = col.slice(-13);
+    const su = suitOf(tail[0]);
+    for (let k = 0; k < 13; k++) {
+      const c = tail[k];
+      if (!isUp(c) || suitOf(c) !== su || rankOf(c) !== 13 - k) return false;
+    }
+    col.splice(-13);
+    s.done.push(tail);
+    flipTop(col);
+    return true;
+  }
+
+  // ---------- Game actions (every one of these costs 1 point) ----------
+  let G = null;
+  let dealAnim = null;
+
+  function commit(mutate) {
+    G.past.push(clone(G.s));
+    G.future = [];
+    mutate(G.s);
+    G.score++;
+    G.started = true;
+    after();
+  }
+  function moveRun(from, idx, to) {
+    let completed = false;
+    commit(s => {
+      const run = s.cols[from].splice(idx);
+      s.cols[to].push(...run);
+      flipTop(s.cols[from]);
+      completed = checkComplete(s, to);
+    });
+    if (completed && G.s.done.length < 8) toast(`${SYM[suitOf(G.s.done[G.s.done.length - 1][0])]} 1組完成！`);
+  }
+  function deal() {
+    const s = G.s;
+    if (!s.stock.length) { toast('山札はもうありません'); return; }
+    if (s.cols.some(c => !c.length)) { toast('空いている列があると配れません'); return; }
+    const dealt = [];
+    let completed = 0;
+    dealAnim = dealt; // filled during mutate, consumed by the render inside commit
+    commit(s => {
+      for (let i = 0; i < 10; i++) {
+        const c = s.stock.pop() | 1;
+        s.cols[i].push(c);
+        dealt.push(idOf(c));
+      }
+      for (let i = 0; i < 10; i++) if (checkComplete(s, i)) completed++;
+    });
+    if (completed && G.s.done.length < 8) toast('1組完成！');
+  }
+  function undo() {
+    if (!G.past.length) { toast('これ以上戻せません'); return; }
+    G.future.push(clone(G.s));
+    G.s = G.past.pop();
+    G.score++;
+    G.started = true;
+    after();
+  }
+  function redo() {
+    if (!G.future.length) { toast('やり直せる操作がありません'); return; }
+    G.past.push(clone(G.s));
+    G.s = G.future.pop();
+    G.score++;
+    after();
+  }
+  function autoMove(ci, i) {
+    const s = G.s;
+    const card = s.cols[ci][i];
+    const order = [];
+    for (let k = 1; k < 10; k++) order.push((ci + k) % 10);
+    const top = to => s.cols[to][s.cols[to].length - 1];
+    let t = order.find(to => s.cols[to].length && canDrop(s, card, to) && suitOf(top(to)) === suitOf(card));
+    if (t === undefined) t = order.find(to => s.cols[to].length && canDrop(s, card, to));
+    if (t === undefined && i > 0) t = order.find(to => !s.cols[to].length);
+    if (t === undefined) return false;
+    moveRun(ci, i, t);
+    return true;
+  }
+
+  // ---------- DOM ----------
+  const $ = id => document.getElementById(id);
+  const wrap = $('wrap'), board = $('board');
+  const els = [];
+  const colSlots = [], foundSlots = [];
+  let stockSlot;
+  let cw = 80, ch = 112, gap = 10, BW = 890, tabY = 140, stockOff = 14;
+  let lastPos = {};
+
+  function build() {
+    board.textContent = '';
+    for (let i = 0; i < 8; i++) {
+      const d = document.createElement('div');
+      d.className = 'slot found';
+      d.textContent = 'K';
+      board.appendChild(d); foundSlots.push(d);
+    }
+    stockSlot = document.createElement('div');
+    stockSlot.className = 'slot stock';
+    stockSlot.tabIndex = 0;
+    stockSlot.setAttribute('role', 'button');
+    stockSlot.setAttribute('aria-label', '山札から配る');
+    board.appendChild(stockSlot);
+    for (let i = 0; i < 10; i++) {
+      const d = document.createElement('div');
+      d.className = 'slot col';
+      board.appendChild(d); colSlots.push(d);
+    }
+    for (let id = 0; id < 104; id++) {
+      const su = Math.floor(id / 13) % 4, r = id % 13 + 1;
+      const el = document.createElement('div');
+      el.className = 'card' + (su === 1 || su === 2 ? ' red' : '');
+      el.dataset.id = id;
+      const center = r > 10 ? `<span class="pip court">${RN[r]}</span>` : `<span class="pip">${SYM[su]}</span>`;
+      el.innerHTML = `<div class="face"><span class="idx">${RN[r]}<i>${SYM[su]}</i></span>${center}<span class="idx br">${RN[r]}<i>${SYM[su]}</i></span></div><div class="back"></div>`;
+      board.appendChild(el); els.push(el);
+    }
+  }
+
+  function measure() {
+    const W = wrap.clientWidth;
+    gap = Math.max(3, Math.min(14, Math.round(W * .009)));
+    cw = Math.max(30, Math.min(104, Math.floor((W - 9 * gap) / 10)));
+    ch = Math.round(cw * 1.4);
+    BW = 10 * cw + 9 * gap;
+    tabY = ch + gap * 3;
+    stockOff = Math.max(4, Math.round(cw * .16));
+    board.style.width = BW + 'px';
+    board.style.setProperty('--cw', cw + 'px');
+  }
+
+  const colX = ci => ci * (cw + gap);
+
+  function render() {
+    const s = G.s;
+    const pos = {};
+    // Foundations: completed K..A runs, K on top.
+    s.done.forEach((set, i) => {
+      set.forEach((c, k) => { pos[idOf(c)] = [colX(i), 0, 20 - k, true]; });
+    });
+    foundSlots.forEach((d, i) => { d.style.transform = `translate(${colX(i)}px,0)`; });
+    // Stock: piles of 10, next pile to deal on the right.
+    const stockBase = BW - cw - 4 * stockOff;
+    stockSlot.style.transform = `translate(${stockBase}px,0)`;
+    stockSlot.textContent = s.stock.length ? '' : '山札なし';
+    s.stock.forEach((c, k) => {
+      pos[idOf(c)] = [stockBase + Math.floor(k / 10) * stockOff, 0, 30 + k, false, true];
+    });
+    // Tableau: compress offsets so tall columns still fit the screen.
+    const boardTop = board.getBoundingClientRect().top + window.scrollY;
+    const avail = Math.max(ch * 3.2, window.innerHeight - boardTop - tabY - 20);
+    let bottom = tabY + ch;
+    s.cols.forEach((col, ci) => {
+      const x = colX(ci);
+      colSlots[ci].style.transform = `translate(${x}px,${tabY}px)`;
+      let dO = ch * .1, uO = ch * .27, nD = 0, nU = 0;
+      for (let k = 0; k < col.length - 1; k++) isUp(col[k]) ? nU++ : nD++;
+      const need = nD * dO + nU * uO;
+      if (need > avail - ch && need > 0) {
+        const f = (avail - ch) / need;
+        dO = Math.max(ch * .05, dO * f);
+        uO = Math.max(ch * .15, uO * f);
+      }
+      let y = tabY;
+      col.forEach((c, k) => {
+        pos[idOf(c)] = [x, Math.round(y), 100 + k, isUp(c)];
+        if (k < col.length - 1) y += isUp(c) ? uO : dO;
+      });
+      bottom = Math.max(bottom, y + ch);
+    });
+    board.style.height = Math.ceil(bottom + gap) + 'px';
+
+    for (let id = 0; id < 104; id++) {
+      const el = els[id], p = pos[id];
+      el.classList.remove('dragging');
+      el.style.transform = `translate(${p[0]}px,${p[1]}px)`;
+      el.style.zIndex = p[2];
+      el.classList.toggle('up', p[3]);
+      el.classList.toggle('stock-card', !!p[4]);
+      el.style.transitionDelay = '';
+    }
+    if (dealAnim) {
+      dealAnim.forEach((id, i) => { els[id].style.transitionDelay = (i * 40) + 'ms'; });
+      dealAnim = null;
+    }
+    lastPos = pos;
+  }
+
+  function fmtTime(sec) {
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+  }
+  function hud() {
+    $('score').textContent = G.score;
+    $('deals').textContent = G.s.stock.length / 10;
+    $('done').textContent = `${G.s.done.length}/8`;
+    $('time').textContent = fmtTime(G.elapsed);
+    $('seed').textContent = '#' + G.seed;
+    $('btn-undo').disabled = !G.past.length;
+    $('btn-redo').disabled = !G.future.length;
+    $('btn-deal').disabled = !G.s.stock.length;
+  }
+
+  function save() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (e) { /* storage unavailable */ }
+  }
+  function load() {
+    try {
+      const g = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+      if (g && g.s && Array.isArray(g.s.cols) && g.s.cols.length === 10) return g;
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
+  const isWon = () => G.s.done.length === 8;
+  function after() {
+    save();
+    render();
+    hud();
+    if (isWon()) {
+      $('win-score').textContent = G.score;
+      $('win-time').textContent = fmtTime(G.elapsed);
+      $('win').hidden = false;
+    }
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+  function shake(el) {
+    const f = el.querySelector('.face');
+    if (f.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      f.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'translateX(0)' }], { duration: 260 });
+    }
+  }
+
+  function locate(id) {
+    const s = G.s;
+    for (let ci = 0; ci < 10; ci++) {
+      const i = s.cols[ci].findIndex(c => idOf(c) === id);
+      if (i >= 0) return { where: 'col', ci, i };
+    }
+    if (s.stock.some(c => idOf(c) === id)) return { where: 'stock' };
+    return { where: 'done' };
+  }
+
+  // ---------- Drag & click ----------
+  let drag = null;
+  board.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || drag) return;
+    const el = e.target.closest('.card');
+    if (!el) {
+      if (e.target.closest('.slot.stock')) deal();
+      return;
+    }
+    const loc = locate(+el.dataset.id);
+    if (loc.where === 'stock') { deal(); return; }
+    if (loc.where !== 'col') return;
+    const col = G.s.cols[loc.ci];
+    if (!movableFrom(col, loc.i)) { if (isUp(col[loc.i])) shake(el); return; }
+    e.preventDefault();
+    const ids = col.slice(loc.i).map(idOf);
+    drag = { ci: loc.ci, i: loc.i, ids, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, base: ids.map(id => lastPos[id]) };
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  });
+  window.addEventListener('pointermove', e => {
+    if (!drag) return;
+    drag.dx = e.clientX - drag.sx;
+    drag.dy = e.clientY - drag.sy;
+    if (!drag.moved && Math.hypot(drag.dx, drag.dy) < 6) return;
+    drag.moved = true;
+    drag.ids.forEach((id, k) => {
+      const el = els[id], b = drag.base[k];
+      el.classList.add('dragging');
+      el.style.zIndex = 1000 + k;
+      el.style.transform = `translate(${b[0] + drag.dx}px,${b[1] + drag.dy}px)`;
+    });
+  });
+  window.addEventListener('pointerup', () => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    if (!d.moved) {
+      if (!autoMove(d.ci, d.i)) shake(els[d.ids[0]]);
+      return;
+    }
+    const card = G.s.cols[d.ci][d.i];
+    const cx = d.base[0][0] + d.dx + cw / 2;
+    let best = -1, bestD = Infinity;
+    for (let to = 0; to < 10; to++) {
+      if (to === d.ci || !canDrop(G.s, card, to)) continue;
+      const dist = Math.abs(cx - (colX(to) + cw / 2));
+      if (dist < (cw + gap) * .9 && dist < bestD) { best = to; bestD = dist; }
+    }
+    if (best >= 0) moveRun(d.ci, d.i, best);
+    else render();
+  });
+  window.addEventListener('pointercancel', () => { if (drag) { drag = null; render(); } });
+
+  // ---------- Controls ----------
+  function armed(btn, label, fn) {
+    if (!G.started || isWon() || btn.classList.contains('armed')) {
+      btn.classList.remove('armed');
+      btn.textContent = label;
+      fn();
+      return;
+    }
+    btn.classList.add('armed');
+    btn.textContent = 'もう一度押すと実行';
+    setTimeout(() => { btn.classList.remove('armed'); btn.textContent = label; }, 2500);
+  }
+  function startGame(seed) {
+    G = freshGame(seed);
+    $('win').hidden = true;
+    board.classList.add('instant');
+    after();
+    requestAnimationFrame(() => requestAnimationFrame(() => board.classList.remove('instant')));
+  }
+  $('btn-undo').addEventListener('click', undo);
+  $('btn-redo').addEventListener('click', redo);
+  $('btn-deal').addEventListener('click', deal);
+  $('btn-new').addEventListener('click', e => armed(e.currentTarget, '新しいゲーム', () => startGame(randSeed())));
+  $('btn-restart').addEventListener('click', e => armed(e.currentTarget, '最初から', () => startGame(G.seed)));
+  $('win-new').addEventListener('click', () => startGame(randSeed()));
+  $('win-close').addEventListener('click', () => { $('win').hidden = true; });
+
+  window.addEventListener('keydown', e => {
+    if (e.target.closest && e.target.closest('input,textarea')) return;
+    const k = e.key.toLowerCase();
+    const mod = e.ctrlKey || e.metaKey;
+    if ((mod && k === 'z' && e.shiftKey) || (mod && k === 'y') || (!mod && k === 'y')) { e.preventDefault(); redo(); }
+    else if (k === 'z') { e.preventDefault(); undo(); }
+    else if (!mod && k === 'd') { deal(); }
+    else if ((k === 'enter' || k === ' ') && document.activeElement === stockSlot) { e.preventDefault(); deal(); }
+  });
+
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    board.classList.add('instant');
+    measure(); render();
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => board.classList.remove('instant'), 100);
+  });
+
+  setInterval(() => {
+    if (G && G.started && !isWon() && !document.hidden) {
+      G.elapsed++;
+      $('time').textContent = fmtTime(G.elapsed);
+      if (G.elapsed % 5 === 0) save();
+    }
+  }, 1000);
+
+  // ---------- Boot ----------
+  function start(data) {
+    build();
+    measure();
+    G = (data && data.G) || load() || freshGame(randSeed());
+    after();
+    requestAnimationFrame(() => requestAnimationFrame(() => board.classList.remove('instant')));
+  }
+  try { window.claude?.hot?.snapshot?.(() => ({ G })); } catch (e) { /* not in viewer */ }
+  if (window.claude?.hot?.ready) window.claude.hot.ready(start);
+  else start(window.claude?.hot?.data ?? {});
+})();
+</script>
