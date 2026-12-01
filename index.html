@@ -181,7 +181,7 @@ body {
 @keyframes fx-bg { 0% { background: rgba(120, 10, 25, .45); } 100% { background: rgba(120, 10, 25, 0); } }
 @keyframes fx-web { 0% { transform: scale(.3) rotate(-40deg); opacity: 0; } 25% { transform: scale(1.05) rotate(4deg); opacity: .9; } 70% { opacity: .8; } 100% { transform: scale(1.1) rotate(8deg); opacity: 0; } }
 @keyframes fx-text { 0% { transform: scale(1.6); opacity: 0; } 20% { transform: scale(.95); opacity: 1; } 30% { transform: scale(1) rotate(-2deg); } 40% { transform: rotate(2deg); } 50% { transform: rotate(0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
-#win {
+#win, #stuck {
   position: fixed; inset: 0; z-index: 4000; display: grid; place-items: center;
   background: rgba(3, 18, 15, .62); padding: 24px;
 }
@@ -194,6 +194,11 @@ body {
 .win-panel p { margin: 0; color: var(--muted); font-size: 14px; }
 .win-panel .nums { display: flex; justify-content: center; gap: 28px; }
 .win-panel .actions { justify-content: center; }
+.stuck-panel { border-color: var(--red); position: relative; overflow: hidden; max-width: 440px; }
+.stuck-panel > :not(.stuck-web) { position: relative; }
+.stuck-panel h2 { color: #ff6b77; font-size: 34px; }
+.stuck-panel p { line-height: 1.6; }
+.stuck-web { position: absolute; width: 260px; height: 260px; right: -90px; top: -90px; color: var(--red); opacity: .35; }
 
 @media (max-width: 560px) {
   .brand .en { font-size: 24px; }
@@ -236,7 +241,7 @@ body {
 <div id="fail-fx" aria-hidden="true" hidden>
   <div class="fx-inner">
     <svg viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" id="fx-web"></svg>
-    <div class="fx-text"><b>Mischief!</b><span>トリック失敗 ― アナンシの悪戯</span></div>
+    <div class="fx-text"><b>Busted!</b><span>トリック失敗 ― 王様にばれた！</span></div>
   </div>
 </div>
 <div id="trick-menu" role="dialog" aria-label="トリック" hidden>
@@ -269,6 +274,22 @@ body {
     <div class="actions">
       <button class="btn primary" id="win-new" type="button">新しいゲーム</button>
       <button class="btn" id="win-close" type="button">盤面を見る</button>
+    </div>
+  </div>
+</div>
+<div id="stuck" hidden>
+  <div class="win-panel stuck-panel">
+    <svg class="stuck-web" id="stuck-web" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"></svg>
+    <h2>Caught in the Web</h2>
+    <p>アナンシに絡め取られた…<br>山札が残っているのに場の札が10枚未満になり、もう配れません。</p>
+    <div class="nums">
+      <div class="stat score"><span class="k">スコア</span><span class="v" id="stuck-score">0</span></div>
+      <div class="stat"><span class="k">時間</span><span class="v" id="stuck-time">0:00</span></div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="stuck-undo" type="button">↶ 元に戻す</button>
+      <button class="btn" id="stuck-new" type="button">新しいゲーム</button>
+      <button class="btn" id="stuck-close" type="button">盤面を見る</button>
     </div>
   </div>
 </div>
@@ -438,23 +459,41 @@ body {
     // and r = n would swap in an identical card.
     return min < rankOf(card) ? same.filter(h => rankOf(h.c) === min) : [];
   }
-  // Tricks need stock left: swapping after everything is dealt would let the
-  // player fish freely through a fully known endgame.
-  const canTrick = () => G.s.stock.length > 0;
-  const NO_STOCK = '山札がなくなったため、トリックは使えません';
-  // When the trick's condition can't be met, Anansi plays a prank instead: the
-  // card swaps with the highest-ranked hidden card (random among ties, so the
-  // source stays secret) and the cost is the hidden-area size. A fixed outcome
-  // also means undo-and-retry can't reroll a failure into a lucky card.
+  // Story: Anansi can't prank the King, and a botched prank makes an angry King
+  // show up in the card's place. So a failed trick always swaps in a hidden K.
+  // Tricks are therefore blocked when:
+  //  - the stock is empty (no swapping through a fully known endgame), or
+  //  - no K is left in the hidden area (a failure would have nothing to swap in).
+  // Every K is either face up or in a completed set, so the player can work out
+  // the second condition from visible cards; blocking on it leaks nothing.
+  const hiddenKings = s => hiddenSpots(s).filter(h => rankOf(h.c) === 13);
+  function trickBlock() {
+    if (!G.s.stock.length) return '山札がなくなったため、トリックは使えません';
+    if (!hiddenKings(G.s).length) return '非公開領域に王様（K）がいないため、トリックは使えません';
+    return null;
+  }
+  const canTrick = () => !trickBlock();
+  const NO_KING_TRICK = '王様（K）には悪戯できません';
+  // The frontmost card of a column (the one that moves alone) is in plain
+  // sight: swapping it would get Anansi caught on the spot, so it's off limits.
+  const FRONT_TRICK = '一番前のカードを入れ替えたら、王様に見つかってしまいます';
+  const isFront = (s, ci, i) => i === s.cols[ci].length - 1;
+  function trickTargetBlock(s, ci, i) {
+    if (rankOf(s.cols[ci][i]) === 13) return NO_KING_TRICK;
+    if (isFront(s, ci, i)) return FRONT_TRICK;
+    return null;
+  }
+  // Failure: swap with a hidden K (random among them, so the source stays
+  // secret); the cost is the hidden-area size. The outcome is always a K, so
+  // undo-and-retry can't reroll a failure into a lucky card.
   function doTrick(label, ci, i, spots, costOf) {
-    if (!canTrick()) { toast(NO_STOCK); return; }
+    const block = trickBlock();
+    if (block) { toast(block); return; }
+    const targetBlock = trickTargetBlock(G.s, ci, i);
+    if (targetBlock) { toast(targetBlock); return; }
     const hidden = hiddenSpots(G.s);
     const failed = !spots.length;
-    let pool = spots;
-    if (failed) {
-      const max = Math.max(...hidden.map(h => rankOf(h.c)));
-      pool = hidden.filter(h => rankOf(h.c) === max);
-    }
+    const pool = failed ? hiddenKings(G.s) : spots;
     const spot = pool[Math.floor(Math.random() * pool.length)];
     const before = G.s.cols[ci][i];
     const cost = failed ? BigInt(hidden.length) : costOf(spot.c);
@@ -472,7 +511,7 @@ body {
     const done = completed ? ' 1組完成！' : '';
     if (failed) {
       failFx(idOf(spot.c));
-      toast(`${label} 失敗！ アナンシの悪戯：${cardName(before)} → ${cardName(spot.c)}（+${fmtNum(cost)}）${done}`, true);
+      toast(`${label} 失敗！ 悪戯が王様にばれた：${cardName(before)} → ${cardName(spot.c)}（+${fmtNum(cost)}）${done}`, true);
     } else {
       flash(idOf(spot.c));
       toast(`${label}：${cardName(before)} → ${cardName(spot.c)}（+${fmtNum(cost)}）${done}`);
@@ -587,7 +626,7 @@ body {
       }
       let y = tabY;
       col.forEach((c, k) => {
-        pos[idOf(c)] = [x, Math.round(y), 100 + k, isUp(c), false, isUp(c)];
+        pos[idOf(c)] = [x, Math.round(y), 100 + k, isUp(c), false, isUp(c) && rankOf(c) !== 13 && k < col.length - 1];
         if (k < col.length - 1) y += isUp(c) ? uO : dO;
       });
       bottom = Math.max(bottom, y + ch);
@@ -642,6 +681,11 @@ body {
   }
 
   const isWon = () => G.s.done.length === 8;
+  // Stuck: stock remains but fewer than 10 cards are on the tableau, so a
+  // column is always empty and dealing is impossible forever. Only reachable
+  // by completing sets early with tricks — the price of cheating too much.
+  const isStuck = () => G.s.stock.length > 0 && G.s.cols.reduce((n, c) => n + c.length, 0) < 10;
+  let stuckShown = false;
   function after() {
     closeMenu();
     save();
@@ -652,6 +696,16 @@ body {
       $('win-time').textContent = fmtTime(G.elapsed);
       $('win').hidden = false;
     }
+    // Show the game-over screen once on entering the stuck state, so
+    // "盤面を見る" isn't overridden by every later move.
+    const stuck = isStuck();
+    if (stuck && !stuckShown) {
+      $('stuck-score').textContent = fmtNum(G.score);
+      $('stuck-time').textContent = fmtTime(G.elapsed);
+      $('stuck').hidden = false;
+    }
+    if (!stuck) $('stuck').hidden = true;
+    stuckShown = stuck;
   }
 
   let toastTimer;
@@ -695,7 +749,7 @@ body {
         d += `M${x1.toFixed(1)} ${y1.toFixed(1)}Q${qx.toFixed(1)} ${qy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
       }
     }
-    $('fx-web').innerHTML = `<path d="${d}"/>`;
+    $('fx-web').innerHTML = $('stuck-web').innerHTML = `<path d="${d}"/>`;
   })();
   function failFx(id) {
     const fx = $('fail-fx');
@@ -722,7 +776,7 @@ body {
   let trickMode = false, menuFor = null;
   const menu = $('trick-menu');
   function setTrickMode(on) {
-    if (on && !canTrick()) { toast(NO_STOCK); on = false; }
+    if (on && !canTrick()) { toast(trickBlock()); on = false; }
     trickMode = on;
     board.classList.toggle('trick-mode', on);
     $('btn-trick').classList.toggle('on', on);
@@ -734,7 +788,9 @@ body {
     menuFor = null;
   }
   function openMenu(ci, i) {
-    if (!canTrick()) { toast(NO_STOCK); return; }
+    if (!canTrick()) { toast(trickBlock()); return; }
+    const targetBlock = trickTargetBlock(G.s, ci, i);
+    if (targetBlock) { shake(els[idOf(G.s.cols[ci][i])]); toast(targetBlock); return; }
     const s = G.s, card = s.cols[ci][i], r = rankOf(card), su = suitOf(card), n = belowCount(s, ci, i);
     menuFor = { ci, i, id: idOf(card) };
     const head = $('tm-card');
@@ -755,7 +811,7 @@ body {
     }
     // The resulting number (and so the cost) stays unknown until the trick is used.
     $('tm-snatch-cost').innerHTML = `コスト <b>${r}P<sub>?</sub></b>（入れ替わる数字で決定）`;
-    $('tm-fail').innerHTML = `条件を満たすカードが非公開領域にないと <b>失敗</b>。非公開領域で最も大きい数字のカードと入れ替わり、コストは非公開領域の枚数（現在 <b>${hiddenSpots(s).length}</b>）。`;
+    $('tm-fail').innerHTML = `条件を満たすカードが非公開領域にないと <b>失敗</b>。悪戯が王様にばれて、非公開領域の <b>K</b> と入れ替わります。コストは非公開領域の枚数（現在 <b>${hiddenSpots(s).length}</b>）。`;
     menu.hidden = false;
     const rect = els[idOf(card)].getBoundingClientRect();
     const w = menu.offsetWidth, h = menu.offsetHeight;
@@ -878,6 +934,9 @@ body {
   $('btn-restart').addEventListener('click', e => armed(e.currentTarget, '最初から', () => startGame(G.seed)));
   $('win-new').addEventListener('click', () => startGame(randSeed()));
   $('win-close').addEventListener('click', () => { $('win').hidden = true; });
+  $('stuck-undo').addEventListener('click', undo);
+  $('stuck-new').addEventListener('click', () => startGame(randSeed()));
+  $('stuck-close').addEventListener('click', () => { $('stuck').hidden = true; });
 
   window.addEventListener('keydown', e => {
     if (e.target.closest && e.target.closest('input,textarea')) return;
@@ -901,7 +960,7 @@ body {
   });
 
   setInterval(() => {
-    if (G && G.started && !isWon() && !document.hidden) {
+    if (G && G.started && !isWon() && !isStuck() && !document.hidden) {
       G.elapsed++;
       $('time').textContent = fmtTime(G.elapsed);
       if (G.elapsed % 5 === 0) save();
