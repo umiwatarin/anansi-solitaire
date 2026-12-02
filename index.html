@@ -241,7 +241,7 @@ body {
       <button class="btn" id="btn-new" type="button">新しいゲーム</button>
     </div>
   </header>
-  <p class="rule">カード移動・配る・元に戻す・やり直しは <b>+1 点</b>、トリックは種類ごとの <b>コスト</b> を加算。同じスートで K→A を揃えると1組完成、8組でクリア。カードはドラッグ、またはクリックで自動移動。トリックは「トリック」ボタン（T）を押してからカードをクリック、またはカードを右クリック。</p>
+  <p class="rule">カード移動・配る・元に戻す・やり直しは <b>+1 点</b>、トリックは種類ごとの <b>コスト</b> を加算。同じスートで K→A を揃えると1組完成、8組でクリア。カードはドラッグ、またはクリックで自動移動。トリックは「トリック」ボタン（T）を押してからカードをクリック、またはカードを右クリック。元に戻す・やり直しはカードの移動だけが対象で、悪戯は元に戻せません。</p>
   <div id="wrap"><div id="board" class="instant"></div></div>
 </div>
 <div id="toast" role="status"></div>
@@ -338,7 +338,6 @@ body {
     cols.forEach(c => { c[c.length - 1] |= 1; });
     return { cols, stock: ids.slice(54).map(id => id << 1), done: [] };
   }
-  const clone = s => ({ cols: s.cols.map(c => c.slice()), stock: s.stock.slice(), done: s.done.map(d => d.slice()) });
   const freshGame = seed => ({ seed, s: newState(seed), past: [], future: [], score: 0n, elapsed: 0, started: false });
 
   // ---------- Rules ----------
@@ -356,23 +355,66 @@ body {
     const t = col[col.length - 1];
     return isUp(t) && rankOf(t) === rankOf(card) + 1;
   }
+  // Returns whether a card was turned face up (undo needs to know).
   function flipTop(col) {
-    if (col.length && !isUp(col[col.length - 1])) col[col.length - 1] |= 1;
+    if (col.length && !isUp(col[col.length - 1])) { col[col.length - 1] |= 1; return true; }
+    return false;
   }
+  const hideTop = col => { col[col.length - 1] &= ~1; };
+  // Moves a finished K..A run to the foundations. Returns null, or what undo
+  // needs to put it back: { ci, flipped }.
   function checkComplete(s, ci) {
     const col = s.cols[ci];
-    if (col.length < 13) return false;
+    if (col.length < 13) return null;
     const tail = col.slice(-13);
     const su = suitOf(tail[0]);
     for (let k = 0; k < 13; k++) {
       const c = tail[k];
-      if (!isUp(c) || suitOf(c) !== su || rankOf(c) !== 13 - k) return false;
+      if (!isUp(c) || suitOf(c) !== su || rankOf(c) !== 13 - k) return null;
     }
     col.splice(-13);
     s.done.push(tail);
-    flipTop(col);
-    return true;
+    return { ci, flipped: flipTop(col) };
   }
+
+  // ---------- Card operations (what undo / redo work on) ----------
+  // History stores card moves and deals by POSITION, not board snapshots,
+  // because tricks can't be undone: undoing a move puts the cards at those
+  // positions back, whatever cards a trick has swapped in since. Tricks never
+  // change column lengths (unless they complete a set, which clears history),
+  // so positional ops always stay structurally valid.
+  // Redo replays the same positional move without checking the rules, so after
+  // a trick it can carry cards that would no longer be a legal move.
+  function applyMove(s, from, idx, to) {
+    const run = s.cols[from].splice(idx);
+    s.cols[to].push(...run);
+    const flipped = flipTop(s.cols[from]);
+    const comp = checkComplete(s, to);
+    return { t: 'move', from, idx, to, n: run.length, flipped, comps: comp ? [comp] : [] };
+  }
+  function applyDeal(s) {
+    for (let i = 0; i < 10; i++) s.cols[i].push(s.stock.pop() | 1);
+    const comps = [];
+    for (let i = 0; i < 10; i++) { const c = checkComplete(s, i); if (c) comps.push(c); }
+    return { t: 'deal', comps };
+  }
+  function revertOp(s, op) {
+    for (let k = op.comps.length - 1; k >= 0; k--) {
+      const { ci, flipped } = op.comps[k];
+      if (flipped) hideTop(s.cols[ci]);
+      s.cols[ci].push(...s.done.pop());
+    }
+    if (op.t === 'move') {
+      const from = s.cols[op.from], to = s.cols[op.to];
+      if (op.flipped) hideTop(from);
+      from.push(...to.splice(to.length - op.n));
+    } else {
+      for (let i = 9; i >= 0; i--) s.stock.push(s.cols[i].pop() & ~1);
+    }
+  }
+  const replayOp = (s, op) => op.t === 'move' ? applyMove(s, op.from, op.idx, op.to) : applyDeal(s);
+  // Next 10 cards off the stock, in the order they land on columns 0..9.
+  const nextDealIds = s => s.stock.slice(-10).reverse().map(idOf);
 
   // ---------- Game actions (1 point each; tricks add their own cost) ----------
   // Score is a BigInt: trick costs grow exponentially (13^15 etc.) and would
@@ -380,55 +422,50 @@ body {
   let G = null;
   let dealAnim = null;
 
-  function commit(mutate, cost = 1n) {
-    G.past.push(clone(G.s));
+  // A new move or deal clears the redo stack. Tricks don't (see doTrick).
+  function commit(op) {
+    G.past.push(op);
     G.future = [];
-    mutate(G.s);
-    G.score += cost;
+    G.score += 1n;
     G.started = true;
     after();
+    return op;
+  }
+  function toastCompleted(op) {
+    if (op.comps.length && G.s.done.length < 8) {
+      toast(op.t === 'move' ? `${SYM[suitOf(G.s.done[G.s.done.length - 1][0])]} 1組完成！` : '1組完成！');
+    }
   }
   function moveRun(from, idx, to) {
-    let completed = false;
-    commit(s => {
-      const run = s.cols[from].splice(idx);
-      s.cols[to].push(...run);
-      flipTop(s.cols[from]);
-      completed = checkComplete(s, to);
-    });
-    if (completed && G.s.done.length < 8) toast(`${SYM[suitOf(G.s.done[G.s.done.length - 1][0])]} 1組完成！`);
+    toastCompleted(commit(applyMove(G.s, from, idx, to)));
   }
   function deal() {
     const s = G.s;
     if (!s.stock.length) { toast('山札はもうありません'); return; }
     if (s.cols.some(c => !c.length)) { toast('空いている列があると配れません'); return; }
-    const dealt = [];
-    let completed = 0;
-    dealAnim = dealt; // filled during mutate, consumed by the render inside commit
-    commit(s => {
-      for (let i = 0; i < 10; i++) {
-        const c = s.stock.pop() | 1;
-        s.cols[i].push(c);
-        dealt.push(idOf(c));
-      }
-      for (let i = 0; i < 10; i++) if (checkComplete(s, i)) completed++;
-    });
-    if (completed && G.s.done.length < 8) toast('1組完成！');
+    dealAnim = nextDealIds(s); // consumed by the render inside commit
+    toastCompleted(commit(applyDeal(s)));
   }
   function undo() {
     if (!G.past.length) { toast('これ以上戻せません'); return; }
-    G.future.push(clone(G.s));
-    G.s = G.past.pop();
+    const op = G.past.pop();
+    revertOp(G.s, op);
+    G.future.push(op);
     G.score += 1n;
     G.started = true;
     after();
   }
   function redo() {
     if (!G.future.length) { toast('やり直せる操作がありません'); return; }
-    G.past.push(clone(G.s));
-    G.s = G.future.pop();
+    const op = G.future.pop();
+    if (op.t === 'deal') dealAnim = nextDealIds(G.s);
+    // Re-record: after a trick the replayed move may complete a set (or not)
+    // differently from the first time.
+    const again = replayOp(G.s, op);
+    G.past.push(again);
     G.score += 1n;
     after();
+    toastCompleted(again);
   }
 
   // ---------- Tricks ----------
@@ -504,18 +541,22 @@ body {
     const spot = pool[Math.floor(Math.random() * pool.length)];
     const before = G.s.cols[ci][i];
     const cost = failed ? BigInt(hidden.length) : costOf(spot.c);
-    let completed = false;
+    // Tricks are not recorded in history: undo can't take a prank back.
+    const s = G.s, col = s.cols[ci];
+    const out = col[i] & ~1; // the face-up card goes into the hidden area face down
+    col[i] = spot.c | 1;
+    if (spot.ci < 0) s.stock[spot.i] = out;
+    else s.cols[spot.ci][spot.i] = out;
+    const completed = !!checkComplete(s, ci);
+    // A completed set shortens the column, which would break the positional
+    // undo / redo records, so history is cut here.
+    if (completed) { G.past = []; G.future = []; }
+    G.score += cost;
+    G.started = true;
     board.classList.add('instant');
-    commit(s => {
-      const col = s.cols[ci];
-      const out = col[i] & ~1; // the face-up card goes into the hidden area face down
-      col[i] = spot.c | 1;
-      if (spot.ci < 0) s.stock[spot.i] = out;
-      else s.cols[spot.ci][spot.i] = out;
-      completed = checkComplete(s, ci);
-    }, cost);
+    after();
     requestAnimationFrame(() => requestAnimationFrame(() => board.classList.remove('instant')));
-    const done = completed ? ' 1組完成！' : '';
+    const done = completed ? ' 1組完成！（これより前には戻せません）' : '';
     if (failed) {
       failFx(idOf(spot.c));
       toast(`${label} 失敗！ 悪戯が王様にばれた：${cardName(before)} → ${cardName(spot.c)}（+${fmtNum(cost)}）${done}`, true);
@@ -669,6 +710,7 @@ body {
     $('seed').textContent = '#' + G.seed;
     $('btn-undo').disabled = !G.past.length;
     $('btn-redo').disabled = !G.future.length;
+    $('stuck-undo').disabled = !G.past.length;
     $('btn-deal').disabled = !G.s.stock.length;
     // Dealing the last pile ends trick time; undoing that deal brings it back.
     $('btn-trick').disabled = !canTrick();
@@ -981,6 +1023,10 @@ body {
     measure();
     G = (data && data.G) || load() || freshGame(randSeed());
     G.score = BigInt(G.score || 0);
+    // Saves from before positional history held board snapshots ({cols,...})
+    // in past/future. Keep the game but drop that history.
+    const isOp = h => h && (h.t === 'move' || h.t === 'deal');
+    if (!(G.past || []).every(isOp) || !(G.future || []).every(isOp)) { G.past = []; G.future = []; }
     after();
     requestAnimationFrame(() => requestAnimationFrame(() => board.classList.remove('instant')));
   }
