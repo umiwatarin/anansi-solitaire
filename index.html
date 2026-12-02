@@ -152,7 +152,14 @@ body {
 .tm-cost b { font-family: var(--font-card); }
 .tm-row { display: flex; gap: 6px; flex-wrap: wrap; }
 .tm-row .btn { font-family: var(--font-card); font-weight: 700; font-size: 15px; padding: 7px 10px; }
-.tm-row .btn.red { color: #ff8a92; }
+/* Suit choices look like mini cards (white face, black/red ink) so the suit reads at a glance. */
+.tm-row .btn.suit {
+  background: var(--card); color: var(--ink); border-color: rgba(0, 0, 0, .25);
+  padding: 6px 12px; gap: 2px; align-items: center; font-size: 18px;
+}
+.tm-row .btn.suit:hover:not(:disabled) { background: #fff; border-color: var(--brass); box-shadow: 0 0 0 2px var(--brass); }
+.tm-row .btn.suit.red { color: var(--red); }
+.tm-row .btn.suit .sym { font: 26px/1 var(--font-sym); }
 .tm-fail { margin: 0; border-top: 1px solid var(--felt-line); padding-top: 10px; font-size: 11px; line-height: 1.5; color: #ff9aa2; }
 .tm-fail b { font-family: var(--font-card); }
 
@@ -804,8 +811,9 @@ body {
       if (k === su) continue;
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'btn' + (k === 1 || k === 2 ? ' red' : '');
-      b.textContent = SYM[k] + RN[r];
+      b.className = 'btn suit' + (k === 1 || k === 2 ? ' red' : '');
+      b.innerHTML = `<span class="sym">${SYM[k]}</span>${RN[r]}`;
+      b.setAttribute('aria-label', ['スペード', 'ハート', 'ダイヤ', 'クラブ'][k] + 'の' + RN[r]);
       b.addEventListener('click', () => { const m = menuFor; if (m) suitSwap(m.ci, m.i, k); });
       row.appendChild(b);
     }
